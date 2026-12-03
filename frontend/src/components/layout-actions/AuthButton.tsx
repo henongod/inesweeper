@@ -165,7 +165,7 @@ const AuthButton = ({ authUser }: AuthButtonProps) => {
                   }
                   type="submit"
                 >
-                  {isSavingNickname ? <Spinner /> : "Save"}
+                  {isSavingNickname ? <Spinner className="size-6" /> : "Save"}
                 </Button>
               </DialogFooter>
             </form>
@@ -195,7 +195,7 @@ const AuthButton = ({ authUser }: AuthButtonProps) => {
         window.location.assign(data.url);
       }}
     >
-      {isLoggingIn ? <Spinner /> : "Log In"}
+      {isLoggingIn ? <Spinner className="size-6" /> : "Log In"}
     </Button>
   );
 };
