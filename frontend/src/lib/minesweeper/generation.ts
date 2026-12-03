@@ -104,11 +104,12 @@ const placeMines = (board: Board, config: BoardConfig) => {
         has(x + dx, y + dy)
       );
     
-    // Shuffle all cells in board
-    // Iterate through list and place mines if canPlace
-    const cells = board
-      .flatMap((row, y) => row.map((_, x) => [x, y] as [number, number]))
-      .sort(() => Math.random() - 0.5);
+    // Fisher-Yates shuffle
+    const cells = board.flatMap((row, y) => row.map((_, x) => [x, y] as [number, number]));
+    for (let i = cells.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [cells[i], cells[j]] = [cells[j], cells[i]];
+    }
 
     for (const [x, y] of cells) {
       if (tilesWithMines.length === totalTilesWithMines) break;
