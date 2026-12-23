@@ -71,6 +71,7 @@ export class ChunkService {
   private readonly failureCooldownMs = 30 * 1000; // 30 seconds after failed claim
   private readonly chunkTable = 'canvas_chunks';
   private readonly maxChunkAreaSize = 500_000;
+  private readonly chunkAreaPageSize = 1_000;
   private readonly maxMineBitmapAreaSize = 512;
   private readonly nextLockAtByUserId = new Map<string, number>();
 
@@ -324,19 +325,39 @@ export class ChunkService {
 
     const user = req.headers.authorization ? await this.requireUser(req) : null;
     const now = Date.now();
-    const { data, error } = await client
-      .from(this.chunkTable)
-      .select('chunk_x, chunk_y, state, locked_until, solver_user_id')
-      .gte('chunk_x', startX)
-      .lte('chunk_x', endX)
-      .gte('chunk_y', startY)
-      .lte('chunk_y', endY);
+    const rows: ChunkStateRow[] = [];
+    while (true) {
+      const query = client
+        .from(this.chunkTable)
+        .select('chunk_x, chunk_y, state, locked_until, solver_user_id', {
+          count: 'exact',
+        })
+        .gte('chunk_x', startX)
+        .lte('chunk_x', endX)
+        .gte('chunk_y', startY)
+        .lte('chunk_y', endY)
+        .in('state', ['locked', 'solved'])
+        .order('chunk_x')
+        .order('chunk_y')
+        .limit(this.chunkAreaPageSize);
 
-    if (error) {
-      throw new BadRequestException(error.message ?? 'Unable to read chunks');
+      const last = rows.at(-1);
+      if (last) {
+        query.or(
+          `chunk_x.gt.${last.chunk_x},and(chunk_x.eq.${last.chunk_x},chunk_y.gt.${last.chunk_y})`,
+        );
+      }
+
+      const { data, error, count } = await query;
+      if (error) {
+        throw new BadRequestException(error.message ?? 'Unable to read chunks');
+      }
+      if (!data?.length) break;
+
+      rows.push(...(data as ChunkStateRow[]));
+      if (count !== null && data.length >= count) break;
     }
 
-    const rows = (data ?? []) as ChunkStateRow[];
     const rowByCoordinate = new Map(
       rows.map((row) => [`${row.chunk_x}:${row.chunk_y}`, row] as const),
     );
